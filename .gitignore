@@ -1,0 +1,11 @@
+bin/
+obj/
+node_modules/
+.vs/
+.env
+*.user
+*.db
+*.db-shm
+*.db-wal
+TestResults/
+artifacts/

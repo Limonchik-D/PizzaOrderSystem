@@ -1,138 +1,106 @@
+using System.Diagnostics;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.RateLimiting;
+using Npgsql;
+using PizzaOrderSystem.Controllers;
 using PizzaOrderSystem.Data;
 using PizzaOrderSystem.Models;
-using PizzaOrderSystem.Tests;
-
-if (args.Contains("--test", StringComparer.OrdinalIgnoreCase))
-{
-    var exitCode = SelfTestRunner.RunAll(Directory.GetCurrentDirectory());
-    Environment.Exit(exitCode);
-}
+using PizzaOrderSystem.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-
+var connectionString = builder.Configuration.GetConnectionString("Crosta")
+    ?? throw new InvalidOperationException("Задайте ConnectionStrings__Crosta или запустите профиль Crosta.");
+builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<PizzaRepository>();
-builder.Services.AddCors(options =>
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Crosta:SmtpHost"]))
+    builder.Services.AddHostedService<MailOutbox>();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
-    options.AddDefaultPolicy(policy =>
-        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+    options.Cookie.Name = "crosta-session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
+    options.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
+    options.Events.OnValidatePrincipal = async ctx =>
+    {
+        var repo = ctx.HttpContext.RequestServices.GetRequiredService<PizzaRepository>();
+        if (!int.TryParse(ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            || !Guid.TryParse(ctx.Principal?.FindFirstValue("stamp"), out var stamp)
+            || !await repo.IsSessionValidAsync(id, stamp, ctx.HttpContext.RequestAborted))
+            ctx.RejectPrincipal();
+    };
 });
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Staff", policy => policy.RequireRole("Admin", "Kitchen"));
+    options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = 429;
+    options.AddPolicy("Account", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy("Order", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 90, Window = TimeSpan.FromMinutes(1) }));
+});
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
 
 var app = builder.Build();
-
-using (var scope = app.Services.CreateScope())
+app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("ApplicationStarted"));
+app.Lifetime.ApplicationStopping.Register(() => app.Logger.LogInformation("ApplicationStopping"));
+try
 {
-    var repo = scope.ServiceProvider.GetRequiredService<PizzaRepository>();
-    repo.EnsureInitialized();
+    await app.Services.GetRequiredService<PizzaRepository>().InitializeAsync(app.Lifetime.ApplicationStopping);
+}
+catch (Exception ex)
+{
+    app.Logger.LogCritical(ex, "DatabaseInitializationFailed");
+    throw;
 }
 
-app.UseCors();
+app.Use(async (context, next) =>
+{
+    var clock = Stopwatch.StartNew();
+    try
+    {
+        await next(context);
+    }
+    catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { }
+    catch (Exception ex) when (!context.Response.HasStarted)
+    {
+        context.Response.Clear();
+        var (status, message) = ex switch
+        {
+            BusinessException => (400, ex.Message),
+            BadHttpRequestException bad => (bad.StatusCode, "Проверьте поля запроса."),
+            PostgresException pg when pg.SqlState == PostgresErrorCodes.UniqueViolation => (409, "Такая запись уже существует."),
+            NpgsqlException => (503, "База данных временно недоступна."),
+            _ => (500, "Ошибка сервера. Повторите попытку.")
+        };
+        if (status >= 500) app.Logger.LogError(ex, "RequestFailed {TraceId}", context.TraceIdentifier);
+        context.Response.StatusCode = status;
+        await context.Response.WriteAsJsonAsync(new { error = message }, context.RequestAborted);
+    }
+    finally
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+            app.Logger.LogInformation("ApiRequest {Method} {Route} {Status} {ElapsedMs:F2}ms",
+                context.Request.Method, (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "/api",
+                context.Response.StatusCode, clock.Elapsed.TotalMilliseconds);
+    }
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
-
-// =============================================================================
-// 1. Аутентификация и профиль (без Google OAuth)
-// =============================================================================
-
-app.MapPost("/api/auth/register", (PizzaRepository repo, RegisterRequest req) =>
-{
-    var (success, error, user) = repo.Register(req);
-    return success && user is not null
-        ? Results.Created($"/api/profile/{user.Id}", user)
-        : Results.BadRequest(new { error });
-});
-
-app.MapPost("/api/auth/login", (PizzaRepository repo, LoginRequest req) =>
-{
-    var (success, error, user) = repo.Login(req);
-    return success && user is not null
-        ? Results.Ok(user)
-        : Results.Json(new { error }, statusCode: StatusCodes.Status401Unauthorized);
-});
-
-app.MapGet("/api/profile/{userId:int}", (PizzaRepository repo, int userId) =>
-{
-    var details = repo.GetProfileDetails(userId);
-    return details is not null
-        ? Results.Ok(details)
-        : Results.NotFound(new { error = "Профиль пользователя не найден." });
-});
-
-app.MapPut("/api/profile/{userId:int}", (PizzaRepository repo, int userId, UpdateProfileRequest req) =>
-{
-    var (success, error, user) = repo.UpdateProfile(userId, req);
-    return success && user is not null
-        ? Results.Ok(user)
-        : Results.BadRequest(new { error });
-});
-
-// =============================================================================
-// 2. Акции, новости и каталог
-// =============================================================================
-
-app.MapGet("/api/promotions", (PizzaRepository repo) =>
-    Results.Ok(repo.GetPromotions()));
-
-app.MapGet("/api/menu", (PizzaRepository repo, string? category, string? search) =>
-    Results.Ok(repo.GetMenu(category, search)));
-
-app.MapGet("/api/menu/all", (PizzaRepository repo) =>
-    Results.Ok(repo.GetAllPizzasForAdmin()));
-
-app.MapPost("/api/menu", (PizzaRepository repo, CreatePizzaRequest req) =>
-{
-    if (string.IsNullOrWhiteSpace(req.Name) || req.BasePriceEur <= 0)
-        return Results.BadRequest(new { error = "Укажите корректное название и цену пиццы." });
-
-    var created = repo.CreatePizza(req);
-    return Results.Created($"/api/menu/{created.Id}", created);
-});
-
-app.MapPatch("/api/menu/{id:int}/availability", (PizzaRepository repo, int id, bool? isAvailable) =>
-{
-    var updated = repo.TogglePizzaAvailability(id, isAvailable);
-    return updated
-        ? Results.Ok(new { success = true, id })
-        : Results.NotFound(new { error = "Пицца с указанным ID не найдена." });
-});
-
-app.MapGet("/api/sizes", (PizzaRepository repo) =>
-    Results.Ok(repo.GetSizes()));
-
-app.MapGet("/api/staff", (PizzaRepository repo) =>
-    Results.Ok(repo.GetStaff()));
-
-// =============================================================================
-// 3. Заказы и аналитика
-// =============================================================================
-
-app.MapGet("/api/orders", (PizzaRepository repo, string? status, int? userId) =>
-    Results.Ok(repo.GetOrders(status, userId)));
-
-app.MapGet("/api/orders/{orderNumber}", (PizzaRepository repo, string orderNumber) =>
-{
-    var order = repo.GetOrderByNumber(orderNumber);
-    return order is not null 
-        ? Results.Ok(order) 
-        : Results.NotFound(new { error = "Заказ с указанным номером не найден." });
-});
-
-app.MapPost("/api/orders", (PizzaRepository repo, CreateOrderRequest req) =>
-{
-    var (success, error, order) = repo.CreateOrder(req);
-    return success && order is not null
-        ? Results.Created($"/api/orders/{order.OrderNumber}", order)
-        : Results.BadRequest(new { error });
-});
-
-app.MapPatch("/api/orders/{id:int}/status", (PizzaRepository repo, int id, UpdateOrderStatusRequest req) =>
-{
-    var (success, error, order) = repo.UpdateOrderStatus(id, req);
-    return success && order is not null
-        ? Results.Ok(order)
-        : Results.BadRequest(new { error });
-});
-
-app.MapGet("/api/admin/stats", (PizzaRepository repo) =>
-    Results.Ok(repo.GetAdminStats()));
-
-app.Run();
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+app.MapCrostaApi();
+await app.RunAsync();

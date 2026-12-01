@@ -1,0 +1,25 @@
+name: crosta
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: crosta
+      POSTGRES_USER: crosta
+      POSTGRES_PASSWORD: ${CROSTA_DB_PASSWORD:-crosta-local}
+    ports:
+      - "127.0.0.1:${CROSTA_DB_PORT:-55432}:5432"
+    volumes:
+      - crosta_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crosta -d crosta"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  mail:
+    image: axllent/mailpit:v1.22
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:58025:8025"
+      - "127.0.0.1:51025:1025"
+volumes:
+  crosta_db:

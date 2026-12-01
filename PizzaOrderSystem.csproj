@@ -8,16 +8,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <PackageReference Include="Npgsql" Version="8.0.9" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="pizza_orders.db">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
     <None Update="Database\schema_and_seed.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <Compile Remove="Tests/**/*.cs" />
+    <Content Remove="Tests/**;artifacts/**;node_modules/**" />
+    <None Remove="Tests/**;artifacts/**;node_modules/**" />
   </ItemGroup>
 
 </Project>
