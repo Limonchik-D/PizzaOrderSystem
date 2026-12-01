@@ -47,9 +47,20 @@
 .filter-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .filter-heading button { display: inline-flex; align-items: center; gap: .65rem; min-height: 44px; font-size: .875rem; font-weight: 650; }
 .filter-heading span[role="status"] { font-size: .75rem; color: var(--text-secondary); }
-.filter-chevron { width: .45rem; height: .45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform .18s ease; }
-[aria-expanded="true"] .filter-chevron { transform: rotate(225deg); }
-.filter-panel { overflow: hidden; }
+.disclosure-chevron { width: .45rem; height: .45rem; flex: none; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform .18s ease; }
+[aria-expanded="true"] .disclosure-chevron { transform: rotate(225deg); }
+.disclosure-panel { overflow: hidden; }
+.recipe-options { border-block: 1px solid var(--border-subtle); }
+.recipe-options h3:not(:first-child) { border-top: 1px solid var(--border-subtle); }
+.recipe-toggle {
+  display: flex; align-items: center; width: 100%; min-height: 44px; gap: .75rem; padding: .45rem .5rem;
+  text-align: left; font-size: .875rem; font-weight: 650; color: var(--text-primary);
+}
+.recipe-toggle:hover { background: var(--bg-elevated); }
+.recipe-toggle .disclosure-chevron { margin-left: auto; }
+.recipe-count { margin-left: auto; color: var(--text-secondary); font-size: .75rem; font-weight: 500; white-space: nowrap; }
+.recipe-count:not([hidden]) + .disclosure-chevron { margin-left: 0; }
+.recipe-choices { padding: .25rem .375rem .75rem; }
 .filter-fields, .admin-tools { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; padding-block: .25rem .9rem; }
 .filter-fields label { flex: 1 0 9rem; }
 .filter-fields label, .fulfillment-field label, .registry-form label, .crosta-dialog label { display: grid; gap: .3rem; font-size: .8rem; font-weight: 600; }
@@ -94,7 +105,7 @@
   #view-track h3 { font-size: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .filter-chevron, .menu-photo * { transition: none !important; }
+  .disclosure-chevron, .menu-photo * { transition: none !important; }
 }
 @media print {
   #print-receipt-sheet { padding: 1rem; }

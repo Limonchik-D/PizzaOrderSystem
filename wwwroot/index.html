@@ -439,12 +439,12 @@
 
         <section class="catalog-filters">
           <div class="filter-heading">
-            <button type="button" id="catalog-filter-toggle" aria-expanded="false" aria-controls="catalog-filter-panel">
-              Фильтры меню <span class="filter-chevron" aria-hidden="true"></span>
+            <button type="button" id="catalog-filter-toggle" data-disclosure-toggle aria-expanded="false" aria-controls="catalog-filter-panel">
+              Фильтры меню <span class="disclosure-chevron" aria-hidden="true"></span>
             </button>
             <span id="menu-result-count" role="status"></span>
           </div>
-          <div id="catalog-filter-panel" class="filter-panel" data-state="closed" inert hidden>
+          <div id="catalog-filter-panel" class="disclosure-panel" inert hidden>
             <div class="filter-fields">
               <label>Диаметр <select id="filter-size" onchange="renderMenu()"><option value="">Все размеры</option></select></label>
               <label>Ингредиент <select id="filter-ingredient" onchange="renderMenu()"><option value="">Любой ингредиент</option></select></label>
@@ -534,12 +534,27 @@
             <div id="detail-size-options" class="grid grid-cols-3 gap-2"></div>
           </div>
 
-          <!-- Extra Crust / Toppings -->
-          <div class="space-y-2 pt-2">
-            <label class="block text-xs font-bold text-textPrimary uppercase tracking-wider font-mono">Добавить ингредиенты</label>
-            <div id="detail-toppings-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
-            <label class="block text-xs font-bold text-textPrimary pt-2">Убрать из рецепта</label>
-            <div id="detail-removal-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+          <div class="recipe-options">
+            <h3>
+              <button type="button" class="recipe-toggle" data-disclosure-toggle aria-expanded="false" aria-controls="detail-toppings-panel">
+                Добавить ингредиенты
+                <span id="detail-toppings-count" class="recipe-count" hidden></span>
+                <span class="disclosure-chevron" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div id="detail-toppings-panel" class="disclosure-panel" inert hidden>
+              <div id="detail-toppings-options" class="recipe-choices grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+            </div>
+            <h3>
+              <button type="button" class="recipe-toggle" data-disclosure-toggle aria-expanded="false" aria-controls="detail-removal-panel">
+                Убрать из рецепта
+                <span id="detail-removal-count" class="recipe-count" hidden></span>
+                <span class="disclosure-chevron" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <div id="detail-removal-panel" class="disclosure-panel" inert hidden>
+              <div id="detail-removal-options" class="recipe-choices grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+            </div>
           </div>
 
           <!-- Add to Cart with Quantity -->

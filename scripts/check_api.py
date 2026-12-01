@@ -127,9 +127,10 @@ test_pizza = ask(admin, "/menu", 201, {"name": "Учебная пицца " + su
     "ingredientIds": [test_ingredient["id"]], "category": "Классика", "dietaryTag": "Демо", "basePriceEur": 19.95,
     "prepMinutes": 15, "caloriesKcal": 800}, "POST")
 assert test_pizza["basePriceEur"] == 19.95
-renamed = dict(test_ingredient, name="Переименованный " + suffix)
+renamed = dict(test_ingredient, name="Переименованный " + suffix, isActive=False)
 ask(admin, f"/admin/ingredients/{test_ingredient['id']}", body=renamed, method="PUT")
 assert any(p["id"] == test_pizza["id"] for p in ask(guest, "/menu?search=" + quote(renamed["name"])))
+assert not any(i["id"] == test_ingredient["id"] for i in ask(guest, "/ingredients"))
 ask(admin, f"/menu/{test_pizza['id']}/availability?isAvailable=false", method="PATCH")
 
 stats = ask(admin, "/admin/stats")

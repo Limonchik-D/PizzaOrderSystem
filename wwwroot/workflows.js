@@ -74,9 +74,8 @@ function scrollToStoreSection(id) {
   section.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 
-function initializeCatalogDisclosure() {
-  const toggle = element('catalog-filter-toggle');
-  const panel = element('catalog-filter-panel');
+function initializeDisclosure(toggle) {
+  const panel = element(toggle.getAttribute('aria-controls'));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let animation;
   toggle.addEventListener('click', () => {
@@ -84,7 +83,6 @@ function initializeCatalogDisclosure() {
     const from = panel.hidden ? 0 : panel.getBoundingClientRect().height;
     animation?.cancel();
     toggle.setAttribute('aria-expanded', String(opening));
-    panel.dataset.state = opening ? 'open' : 'closed';
     panel.hidden = false;
     panel.inert = !opening;
     if (reduce.matches) {
@@ -118,6 +116,17 @@ function clickPromotionById(id) {
 function populateCustomization(pizza) {
   const extras = ingredients.filter(ingredient => ingredient.isExtra);
   const customary = ingredients.filter(ingredient => pizza.ingredientIds.includes(ingredient.id));
+  function updateCounts() {
+    for (const [id, selected] of [
+      ['detail-toppings-count', selectedDetailToppings],
+      ['detail-removal-count', selectedDetailRemovals]
+    ]) {
+      const count = Object.keys(selected).length;
+      const summary = element(id);
+      summary.textContent = count > 0 ? 'Выбрано: ' + count : '';
+      summary.hidden = count === 0;
+    }
+  }
   function draw(target, options, selected, opposite, removing) {
     const container = element(target);
     container.replaceChildren();
@@ -135,6 +144,7 @@ function populateCustomization(pizza) {
             .querySelector('[data-ingredient="' + item.id + '"]');
           if (twin) twin.checked = false;
         } else delete selected[item.id];
+        updateCounts();
         updateDetailPriceCalculation();
       });
       const text = document.createElement('span');
@@ -151,6 +161,7 @@ function populateCustomization(pizza) {
   }
   draw('detail-toppings-options', extras, selectedDetailToppings, selectedDetailRemovals, false);
   draw('detail-removal-options', customary, selectedDetailRemovals, selectedDetailToppings, true);
+  updateCounts();
 }
 
 function cartUnit(pizza, sizeId, add = []) {
@@ -567,7 +578,7 @@ function printAdminReport() {
 
 setInterval(() => { if (!document.hidden) { refreshTracking(); refreshStaff(); } }, 5000);
 localStorage.removeItem('crosta_user');
-initializeCatalogDisclosure();
+document.querySelectorAll('[data-disclosure-toggle]').forEach(initializeDisclosure);
 initTheme();
 initWordRolls();
 loadAllData();

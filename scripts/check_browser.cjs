@@ -64,13 +64,29 @@ async function main() {
     assert.equal(await page.locator('#menu-grid article').count(), 1);
     await page.getByRole('button', { name: /О рецепте/ }).click();
     await page.locator('#view-product-detail').waitFor();
+    const additionsToggle = page.getByRole('button', { name: /Добавить ингредиенты/ });
+    const removalsToggle = page.getByRole('button', { name: /Убрать из рецепта/ });
+    assert.equal(await additionsToggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await removalsToggle.getAttribute('aria-expanded'), 'false');
+    await additionsToggle.press('Enter');
     await page.locator('#detail-toppings-options input').first().check();
     const extra = await page.locator('#detail-toppings-options input:checked').getAttribute('data-ingredient');
+    await removalsToggle.click();
     const removal = page.locator('#detail-removal-options input').filter({ visible: true });
     const removals = await removal.all();
     for (const item of removals) {
       if (await item.getAttribute('data-ingredient') !== extra) { await item.check(); break; }
     }
+    const customPrice = await page.locator('#detail-price-total').textContent();
+    await additionsToggle.click();
+    await removalsToggle.click();
+    await page.locator('#detail-toppings-panel').waitFor({ state: 'hidden' });
+    await page.locator('#detail-removal-panel').waitFor({ state: 'hidden' });
+    assert.match(await additionsToggle.innerText(), /Выбрано: 1/);
+    assert.match(await removalsToggle.innerText(), /Выбрано: 1/);
+    assert.equal(await page.locator('#detail-price-total').textContent(), customPrice);
+    await additionsToggle.click();
+    await removalsToggle.click();
     await page.locator('[data-detail-size]').last().click();
     assert.equal(await page.locator('#detail-toppings-options input:checked').count(), 1);
     assert.equal(await page.locator('#detail-removal-options input:checked').count(), 1);
@@ -142,6 +158,15 @@ async function main() {
     assert.equal(await mobile.locator('#filter-size').isVisible(), true);
     assert.equal(await mobile.locator('#catalog-filter-panel').evaluate(node => node.getAnimations().length), 0);
     assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await mobile.evaluate(() => { location.hash = '#/pizza/PZ-002'; });
+    await mobile.getByRole('button', { name: /Добавить ингредиенты/ }).click();
+    const mobileAdditions = mobile.locator('#detail-toppings-panel');
+    assert.equal(await mobileAdditions.isVisible(), true);
+    assert.equal(await mobileAdditions.evaluate(node => node.getAnimations().length), 0);
+    await mobile.getByRole('button', { name: /Убрать из рецепта/ }).click();
+    assert.equal(await mobile.locator('#detail-removal-panel').isVisible(), true);
+    assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await shot(mobile, 'customization-mobile.png');
     await mobile.locator('#tab-track').click();
     await mobile.locator('#track-search-input').fill(order.orderNumber);
     await mobile.getByRole('button', { name: 'Найти заказ' }).click();
@@ -149,7 +174,7 @@ async function main() {
     assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await shot(mobile, 'tracking-mobile.png');
     assert.deepEqual(errors, []);
-    console.log('PASS: desktop and 390px mobile, keyboard, catalogue, checkout, tracking, kitchen, reports, local assets');
+    console.log('PASS: desktop and 390px mobile, keyboard, catalogue, ingredient disclosures, checkout, tracking, kitchen, reports, local assets');
   } finally {
     await browser.close();
   }
