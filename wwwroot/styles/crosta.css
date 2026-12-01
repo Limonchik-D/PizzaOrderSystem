@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg-canvas: #f4f4ee;
   --bg-surface: #fffdf8;
   --bg-elevated: #ebece2;
@@ -7,10 +8,48 @@
   --text-secondary: #505a4d;
   --accent-primary: #a62120;
   --accent-hover: #851a1a;
+  --accent-text: #a62120;
   --accent-bonus: #24613e;
+  --rating-color: #9a5a04;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #171815;
+  --bg-surface: #22241f;
+  --bg-elevated: #2c2f28;
+  --border-subtle: #414639;
+  --text-primary: #f2f2e9;
+  --text-secondary: #bac3b4;
+  --accent-primary: #b62926;
+  --accent-hover: #991e1e;
+  --accent-text: #ff938a;
+  --accent-bonus: #84d79d;
+  --rating-color: #ffcd65;
 }
 [hidden] { display: none !important; }
-:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+.site-header { background-color: var(--bg-surface); }
+[data-theme="dark"] .text-brand-700,
+[data-theme="dark"] .hover\:text-brand-700:hover { color: var(--accent-text); }
+[data-theme="dark"] .bg-bonus.text-white { color: #14251a; }
+[data-theme="dark"] .text-brand-700.bg-red-100 { color: #871f20; }
+.ui-icon { display: inline-block; vertical-align: middle; flex: none; }
+.shortcut-key { align-items: center; gap: .15rem; }
+.rating-solid { color: var(--rating-color); }
+.rating-outline { color: var(--text-secondary); }
+.rating-graphic { display: grid; pointer-events: none; }
+.rating-graphic .ui-icon { grid-area: 1 / 1; }
+.cart-quantity-step { width: 2rem; height: 2rem; }
+.store-load-status {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem;
+  margin-bottom: 1rem; padding: .8rem 1rem; border: 1px solid var(--border-subtle);
+  border-radius: .75rem; background: var(--bg-surface); font-size: .875rem;
+}
+.store-load-status button {
+  min-height: 44px; padding: .35rem .75rem; border-radius: .5rem;
+  background: var(--accent-primary); color: white; font-weight: 650;
+}
+.store-load-status button:hover { background: var(--accent-hover); }
 #view-store, #view-track { min-width: 0; }
 #view-track h3 { overflow-wrap: anywhere; }
 #track-search-input { min-width: 0; }
@@ -42,25 +81,34 @@
 .pizza-photo-detail { border-radius: 1rem; aspect-ratio: 1; height: auto; }
 #detail-illustration-slot { max-width: 100%; }
 [data-detail-size][aria-pressed="true"] { background: var(--text-primary); color: var(--bg-canvas); }
+[data-detail-size][aria-pressed="true"] .text-textSecondary { color: inherit; opacity: .78; }
 [data-detail-size][aria-pressed="false"] { background: var(--bg-elevated); color: var(--text-primary); border-color: var(--border-subtle); }
 .catalog-filters { border-block: 1px solid var(--border-subtle); }
 .filter-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .filter-heading button { display: inline-flex; align-items: center; gap: .65rem; min-height: 44px; font-size: .875rem; font-weight: 650; }
 .filter-heading span[role="status"] { font-size: .75rem; color: var(--text-secondary); }
-.disclosure-chevron { width: .45rem; height: .45rem; flex: none; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform .18s ease; }
-[aria-expanded="true"] .disclosure-chevron { transform: rotate(225deg); }
+.disclosure-chevron { transition: transform .18s ease; }
+[aria-expanded="true"] .disclosure-chevron,
+.recipe-disclosure[open] .disclosure-chevron { transform: rotate(180deg); }
 .disclosure-panel { overflow: hidden; }
 .recipe-options { border-block: 1px solid var(--border-subtle); }
-.recipe-options h3:not(:first-child) { border-top: 1px solid var(--border-subtle); }
+.recipe-disclosure + .recipe-disclosure { border-top: 1px solid var(--border-subtle); }
 .recipe-toggle {
   display: flex; align-items: center; width: 100%; min-height: 44px; gap: .75rem; padding: .45rem .5rem;
-  text-align: left; font-size: .875rem; font-weight: 650; color: var(--text-primary);
+  list-style: none; cursor: pointer; text-align: left; font-size: .875rem; font-weight: 650; color: var(--text-primary);
 }
+.recipe-toggle::-webkit-details-marker { display: none; }
 .recipe-toggle:hover { background: var(--bg-elevated); }
 .recipe-toggle .disclosure-chevron { margin-left: auto; }
 .recipe-count { margin-left: auto; color: var(--text-secondary); font-size: .75rem; font-weight: 500; white-space: nowrap; }
 .recipe-count:not([hidden]) + .disclosure-chevron { margin-left: 0; }
 .recipe-choices { padding: .25rem .375rem .75rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .recipe-disclosure[open] > .recipe-panel { animation: reveal-recipe .16s ease-out both; }
+}
+@keyframes reveal-recipe {
+  from { opacity: 0; transform: translateY(-3px); }
+}
 .filter-fields, .admin-tools { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; padding-block: .25rem .9rem; }
 .filter-fields label { flex: 1 0 9rem; }
 .filter-fields label, .fulfillment-field label, .registry-form label, .crosta-dialog label { display: grid; gap: .3rem; font-size: .8rem; font-weight: 600; }
@@ -100,9 +148,21 @@
 .crosta-dialog [type="submit"], .registry-form [type="submit"] { background: var(--accent-primary); color: white; }
 .crosta-dialog [role="status"], .registry-form [role="status"] { font-size: .8rem; color: var(--text-secondary); }
 @media (max-width: 420px) {
+  .site-brand-tag, .header-mobile-actions .account-balance { display: none; }
+  .site-header a[href="#/"] { gap: .375rem; }
+  .header-mobile-actions { gap: .375rem; }
+  .header-mobile-actions .header-user-area-slot button { padding-inline: .55rem; }
+  #header-nav-container > button { padding-inline: .4rem; white-space: normal; }
+  .detail-order-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; }
+  .detail-order-controls { display: contents; }
+  #btn-detail-add { grid-column: 1 / -1; justify-content: center; min-height: 44px; }
+  .cart-quantity-step { width: 2.5rem; height: 2.5rem; }
   #view-track [class*="justify-between"][class*="gap-2"] { gap: .35rem; }
   #view-track #tracked-order-card { padding: 1rem; }
   #view-track h3 { font-size: .95rem; }
+}
+@media (max-width: 355px), (min-width: 768px) and (max-width: 1000px) {
+  #detail-nutrition { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .disclosure-chevron, .menu-photo * { transition: none !important; }

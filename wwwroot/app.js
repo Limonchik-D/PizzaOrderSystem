@@ -60,8 +60,7 @@
         unregister: c => { const i = comps.indexOf(c); if (i > -1) comps.splice(i, 1); },
         get timeScale() { return timeScale; },
         get slow() { return timeScale !== 1; },
-        setSlow,
-        svg: (p, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`
+        setSlow
       };
     })();
 
@@ -409,7 +408,7 @@
     let currentCategory = 'Все';
     let trackedOrderNumber = sessionStorage.getItem('crosta_tracking') || '';
     let currentStaffFilter = 'All';
-    let currentTheme = localStorage.getItem('crosta_theme') || 'light';
+    let currentTheme = document.documentElement.dataset.theme;
     let activePromo = null;
     let pendingCancelOrderId = null;
     let ingredients = [];
@@ -426,7 +425,7 @@
     const STATUS_META = {
       New: { label: 'Новый заказ', cls: 'status-badge-New', step: 1 },
       Preparing: { label: 'Подготовка теста', cls: 'status-badge-Preparing', step: 2 },
-      Baking: { label: 'В печи 430°C', cls: 'status-badge-Baking', step: 3 },
+      Baking: { label: 'В печи', cls: 'status-badge-Baking', step: 3 },
       ReadyForPickup: { label: 'Готов к выдаче', cls: 'status-badge-OutForDelivery', step: 4 },
       OutForDelivery: { label: 'У курьера', cls: 'status-badge-OutForDelivery', step: 4 },
       Delivered: { label: 'Выполнен', cls: 'status-badge-Delivered', step: 5 },
@@ -490,22 +489,27 @@
     // -------------------------------------------------------------------------
     // 5. Theme Management
     // -------------------------------------------------------------------------
+    const ICON_SPRITE = '/icons/neat-icons-free/crosta.svg?v=1';
+
+    function uiIcon(name, size = 18, extra = '') {
+      return `<svg class="ui-icon ${extra}" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="${ICON_SPRITE}#${name}"></use></svg>`;
+    }
+
     function initTheme() {
-      document.documentElement.setAttribute('data-theme', currentTheme);
-      updateThemeButton();
+      const dark = currentTheme === 'dark';
+      document.documentElement.dataset.theme = currentTheme;
+      document.querySelectorAll('.theme-icon-slot').forEach(icon => {
+        icon.querySelector('use').setAttribute('href', ICON_SPRITE + (dark ? '#sun' : '#moon'));
+        const button = icon.closest('button');
+        button.setAttribute('aria-pressed', String(dark));
+        button.title = dark ? 'Включить светлую тему' : 'Включить тёмную тему';
+      });
     }
 
     function toggleTheme() {
       currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', currentTheme);
-      localStorage.setItem('crosta_theme', currentTheme);
-      updateThemeButton();
-    }
-
-    function updateThemeButton() {
-      document.querySelectorAll('.theme-icon-slot').forEach(icon => {
-        icon.textContent = currentTheme === 'dark' ? '☀️' : '🌙';
-      });
+      initTheme();
+      try { localStorage.setItem('crosta_theme', currentTheme); } catch {}
     }
 
     // -------------------------------------------------------------------------
@@ -811,24 +815,24 @@
 
     function getEUAllergenBadges(pizza) {
       const ing = (pizza.ingredients + ' ' + pizza.name).toLowerCase();
-      const list = [{ code: 'Глютен', label: '🌾 Глютен', title: 'Пшеничная мука Tipo 00' }];
+      const list = [{ code: 'Глютен', label: 'Глютен', title: 'Пшеничная мука Tipo 00' }];
 
       if (ing.includes('моцарелл') || ing.includes('fior di latte') || ing.includes('сыр') ||
           ing.includes('пармезан') || ing.includes('горгонзол') || ing.includes('сливк') || ing.includes('пекорино')) {
-        list.push({ code: 'Лактоза', label: '🥛 Лактоза', title: 'Молочные продукты / сыр' });
+        list.push({ code: 'Лактоза', label: 'Лактоза', title: 'Молочные продукты / сыр' });
       }
 
       if (ing.includes('орех') || ing.includes('песто')) {
-        list.push({ code: 'Орехи', label: '🥜 Орехи', title: 'Орехи / кедровые семена' });
+        list.push({ code: 'Орехи', label: 'Орехи', title: 'Орехи / кедровые семена' });
       }
 
       if (ing.includes('кревет') || ing.includes('морепродукт')) {
-        list.push({ code: 'Морепродукты', label: '🦐 Морепродукты', title: 'Рыба и ракообразные' });
+        list.push({ code: 'Морепродукты', label: 'Морепродукты', title: 'Рыба и ракообразные' });
       }
 
       return list.map(a =>
-        `<span title="${a.title}" class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-elevated text-textSecondary border border-borderSubtle cursor-help">
-          ${a.label}
+        `<span title="${a.title}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-elevated text-textSecondary border border-borderSubtle cursor-help">
+          ${uiIcon("alert-circle", 12)} ${a.label}
         </span>`
       ).join('');
     }
@@ -848,8 +852,8 @@
       document.getElementById('menu-result-count').textContent = 'Позиций: ' + filtered.length;
       if (filtered.length === 0) {
         grid.innerHTML = `<div class="col-span-full bg-surface border border-borderSubtle rounded-2xl p-10 text-center">
-          <p class="text-base font-serif font-bold text-textPrimary">По вашему запросу пиццы не найдены</p>
-          <p class="text-xs text-textSecondary mt-1">Попробуйте сбросить фильтр категории или изменить поисковый запрос.</p>
+          <p class="text-base font-serif font-bold text-textPrimary">Пиццы не нашлись</p>
+          <p class="text-xs text-textSecondary mt-1">Сбросьте фильтры или попробуйте другое название.</p>
         </div>`;
         return;
       }
@@ -904,7 +908,7 @@
 
               <!-- EU Allergens Badges -->
               <div class="flex flex-wrap items-center gap-1 pt-1">
-                <span class="text-[10px] text-textSecondary font-semibold mr-0.5">Аллергены ЕС:</span>
+                <span class="text-[10px] text-textSecondary font-semibold mr-0.5">Аллергены:</span>
                 ${allergensHtml}
               </div>
 
@@ -925,13 +929,13 @@
               </div>
               <div class="flex items-center justify-between gap-3">
                 <div>
-                  <span class="text-[10px] text-textSecondary block">Цена (вкл. НДС)</span>
+                  <span class="text-[10px] text-textSecondary block">С НДС</span>
                   <span class="pizza-price-val font-mono text-xl font-bold text-textPrimary tabular-nums">€${price}</span>
                 </div>
                 <div class="flex items-center gap-2">
                   <button type="button" onclick="window.location.hash='#/pizza/${p.sku}'"
                     class="px-2.5 py-2 text-xs font-semibold rounded-lg bg-elevated hover:bg-canvas border border-borderSubtle text-textSecondary hover:text-textPrimary transition">
-                    О рецепте &rarr;
+                    О рецепте
                   </button>
                   <button type="button" id="btn-add-${p.id}" onclick="addToCart(${p.id})"
                     class="px-3.5 py-2 bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-semibold rounded-lg transition shadow-sm flex items-center gap-1.5 active:scale-97">
@@ -992,7 +996,7 @@
           <span class="font-bold text-textPrimary">${nut.f}г</span>
         </div>
         <div class="bg-surface p-1.5 rounded border border-borderSubtle">
-          <span class="block text-[9px] text-textSecondary">Углев</span>
+          <span class="block text-[9px] text-textSecondary">Углеводы</span>
           <span class="font-bold text-textPrimary">${nut.c}г</span>
         </div>
       `;
@@ -1051,16 +1055,10 @@
     // Star Rating Helper & DesignBookmark Spring Component (https://designbookmark.com/motion#db-star-rating)
     // -------------------------------------------------------------------------
     function renderStarRatingSvgDisplay(score) {
-      const s = Math.max(1, Math.min(5, Math.round(score || 5)));
-      const path = 'M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z';
-      let starsHtml = '';
-      for (let i = 1; i <= 5; i++) {
-        const filled = i <= s;
-        const fill = filled ? '#F59E0B' : 'transparent';
-        const stroke = filled ? '#F59E0B' : 'var(--border-subtle)';
-        starsHtml += `<svg class="w-3.5 h-3.5 inline-block -mt-0.5" viewBox="0 0 24 24"><path d="${path}" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/></svg>`;
-      }
-      return `<span class="inline-flex items-center gap-0.5 text-amber-500" title="${s} из 5 звёзд">${starsHtml}</span>`;
+      const rating = Math.max(1, Math.min(5, Math.round(score || 5)));
+      const stars = Array.from({ length: 5 }, (_, i) =>
+        uiIcon(i < rating ? 'star-solid' : 'star', 15, i < rating ? 'rating-solid' : 'rating-outline')).join('');
+      return `<span class="inline-flex items-center gap-0.5" role="img" aria-label="${rating} из 5 звёзд">${stars}</span>`;
     }
 
     function initStarRatingComponent(container, options = {}) {
@@ -1068,15 +1066,15 @@
       container.innerHTML = '';
 
       const labels = options.labels || [
-        'Нажмите на звезду',
-        '1 · Требует доработки',
+        'Выберите оценку',
+        '1 · Не понравилось',
         '2 · Нормально',
         '3 · Хорошо',
-        '4 · Очень вкусно!',
-        '5 · Шедевр Neapoli!'
+        '4 · Вкусно',
+        '5 · Закажу ещё'
       ];
       let currentRating = typeof options.initialRating === 'number' ? options.initialRating : 5;
-      const STAR_PATH = 'M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z';
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
       const frame = document.createElement('div');
       frame.className = 'db-star-frame';
@@ -1115,14 +1113,10 @@
         btn.type = 'button';
         btn.className = 'db-star-btn';
         btn.setAttribute('aria-label', `${i + 1} из 5 звёзд`);
-        btn.innerHTML = `<svg viewBox="0 0 24 24"><path d="${STAR_PATH}"/></svg>`;
+        btn.setAttribute('aria-pressed', String(i + 1 === currentRating));
+        btn.innerHTML = `<span class="rating-graphic">${uiIcon('star', 32, 'rating-outline')}${uiIcon('star-solid', 32, 'rating-solid')}</span>`;
         row.appendChild(btn);
-
-        starEl.push({
-          btn,
-          path: btn.querySelector('path'),
-          svg: btn.querySelector('svg')
-        });
+        starEl.push({ graphic: btn.firstElementChild, fill: btn.querySelector('.rating-solid') });
 
         const initialFill = i < currentRating ? 1 : 0;
         stars.push({
@@ -1147,33 +1141,14 @@
       let animRunning = false;
       let lastTime = performance.now();
       let settledFrames = 0;
-
-      function colStyle(f) {
-        if (f <= 0.05) {
-          return {
-            stroke: 'var(--border-subtle)',
-            fill: 'transparent',
-            filter: 'none'
-          };
-        }
-        return {
-          stroke: `rgba(255, 210, 63, ${(0.4 + f * 0.6).toFixed(2)})`,
-          fill: `rgba(255, 210, 63, ${f.toFixed(2)})`,
-          filter: f > 0.4 ? 'drop-shadow(0 0 6px rgba(255, 210, 63, 0.45))' : 'none'
-        };
-      }
+      const previewTimers = [];
 
       function renderFrame() {
         for (let i = 0; i < 5; i++) {
           const s = stars[i];
           const el = starEl[i];
-          const c = colStyle(Math.max(0, Math.min(1, s.f.x)));
-          el.path.style.fill = c.fill;
-          el.path.style.stroke = c.stroke;
-          el.path.style.filter = c.filter;
-          el.path.setAttribute('fill', c.fill);
-          el.path.setAttribute('stroke', c.stroke);
-          el.svg.style.transform = `scale(${Math.max(0, s.p.x).toFixed(3)})`;
+          el.fill.style.opacity = Math.max(0, Math.min(1, s.f.x)).toFixed(2);
+          el.graphic.style.transform = `scale(${Math.max(0, s.p.x).toFixed(3)})`;
         }
         col.style.transform = `translateY(${(-20 * Wd.x).toFixed(2)}px)`;
       }
@@ -1229,11 +1204,26 @@
       }
 
       function preview(val) {
+        previewTimers.forEach(clearTimeout);
+        previewTimers.length = 0;
         Wd.t = val;
+        if (reducedMotion.matches) {
+          animRunning = false;
+          Wd.x = val;
+          Wd.v = 0;
+          stars.forEach((star, index) => {
+            star.f.x = star.f.t = index < val ? 1 : 0;
+            star.f.v = 0;
+            star.p.x = 1;
+            star.p.v = 0;
+          });
+          renderFrame();
+          return;
+        }
         for (let i = 0; i < 5; i++) {
           const s = stars[i];
           const fill = i < val ? 1 : 0;
-          setTimeout(() => {
+          previewTimers.push(setTimeout(() => {
             s.f.t = fill;
             if (fill) {
               s.p.x = 0.72;
@@ -1243,13 +1233,15 @@
               s.p.v = 0;
             }
             startLoop();
-          }, i * 45);
+          }, i * 45));
         }
         startLoop();
       }
 
       function setRating(val) {
         currentRating = val;
+        Array.from(row.children).forEach((button, index) =>
+          button.setAttribute('aria-pressed', String(index + 1 === val)));
         preview(val);
         if (typeof options.onChange === 'function') {
           options.onChange(val);
@@ -1257,7 +1249,6 @@
       }
 
       renderFrame();
-      startLoop();
 
       return {
         getRating: () => currentRating,
@@ -1304,7 +1295,7 @@
     function submitDetailReview() {
       const text = document.getElementById('detail-review-input').value.trim();
       if (!text) {
-        showToast('Пожалуйста, напишите пару слов в отзыве', 'error');
+        showToast('Добавьте пару слов к оценке.', 'error');
         return;
       }
       const reviewsContainer = document.getElementById('detail-reviews-list');
@@ -1323,7 +1314,7 @@
       `);
       document.getElementById('detail-review-input').value = '';
       toggleReviewForm();
-      showToast('Спасибо за ваш отзыв! Шеф-пиццайоло ценит каждое мнение.');
+      showToast('Спасибо. Отзыв показан в этой вкладке.');
     }
 
     // -------------------------------------------------------------------------
@@ -1339,7 +1330,7 @@
       const btn = document.getElementById(`btn-add-${pizzaId}`);
       if (btn) {
         const origText = btn.innerHTML;
-        btn.innerHTML = `<span>✓ В корзине</span>`;
+        btn.innerHTML = `<span>${uiIcon("check", 15)} В корзине</span>`;
         btn.classList.replace('bg-brand-700', 'bg-bonus');
         setTimeout(() => {
           btn.innerHTML = origText;
@@ -1350,11 +1341,17 @@
 
     function updateCartQty(index, delta) {
       if (!cart[index] || cart[index].quantity + delta > 20) return;
+      const restoreFocus = document.activeElement?.matches('#cart-items [data-cart-step]');
       cart[index].quantity += delta;
       if (cart[index].quantity <= 0) {
         cart.splice(index, 1);
       }
       renderCart();
+      if (restoreFocus) {
+        const nextIndex = Math.min(index, cart.length - 1);
+        const control = document.querySelector(`#cart-items [data-cart-line="${nextIndex}"] [data-cart-step="${delta}"]`);
+        (control ?? document.getElementById('cart-close-button')).focus({ preventScroll: true });
+      }
     }
 
     function setBonusSpend(val) {
@@ -1370,6 +1367,7 @@
     function renderCart() {
       const container = document.getElementById('cart-items');
       const bonusBox = document.getElementById('cart-bonus-box');
+      bonusBox.hidden = cart.length === 0;
       const totalItems = cart.reduce((acc, i) => acc + i.quantity, 0);
 
       // Update counters
@@ -1397,10 +1395,10 @@
 
       if (cart.length === 0) {
         container.innerHTML = `<div class="py-8 text-center border border-dashed border-borderSubtle rounded-xl">
-          <p class="text-xs font-semibold text-textSecondary">Корзина пока пуста</p>
-          <p class="text-[11px] text-textSecondary mt-0.5">Выберите пиццу в меню для оформления</p>
+          <p class="text-xs font-semibold text-textSecondary">В корзине пока ни кусочка</p>
+          <p class="text-[11px] text-textSecondary mt-0.5">Выберите пиццу в меню.</p>
         </div>`;
-        bonusBox.innerHTML = `<div class="text-center py-1 text-textSecondary">Бонусы станут доступны после добавления блюд</div>`;
+        bonusBox.replaceChildren();
         document.getElementById('summary-gross').textContent = '€0.00';
         document.getElementById('summary-vat').textContent = '€0.00';
         document.getElementById('summary-delivery').textContent = '€0.00';
@@ -1425,23 +1423,23 @@
         if (activePromo && (!activePromo.targetCategory || activePromo.targetCategory === pizza.category)) promoEligible += lineTotal;
 
         return `
-          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-elevated border border-borderSubtle">
+          <div data-cart-line="${idx}" class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-elevated border border-borderSubtle">
             <div class="min-w-0">
               <p class="text-xs font-bold text-textPrimary truncate">${esc(pizza.name)}</p>
               <p class="text-[11px] text-textSecondary">${size.label} · <span class="font-mono">€${unitPrice.toFixed(2)}</span></p>
               <p class="text-[11px] text-textSecondary">${customizationText(item)}</p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="updateCartQty(${idx}, -1)" class="w-6 h-6 rounded-lg bg-surface border border-borderSubtle text-textPrimary text-xs font-bold hover:bg-elevated">-</button>
+              <button type="button" data-cart-step="-1" onclick="updateCartQty(${idx}, -1)" aria-label="Уменьшить количество" class="cart-quantity-step rounded-lg bg-surface border border-borderSubtle text-textPrimary text-xs font-bold hover:bg-elevated">${uiIcon('minus', 14)}</button>
               <span class="font-mono text-xs font-semibold w-5 text-center text-textPrimary">${item.quantity}</span>
-              <button type="button" onclick="updateCartQty(${idx}, 1)" class="w-6 h-6 rounded-lg bg-surface border border-borderSubtle text-textPrimary text-xs font-bold hover:bg-elevated">+</button>
+              <button type="button" data-cart-step="1" onclick="updateCartQty(${idx}, 1)" aria-label="Увеличить количество" class="cart-quantity-step rounded-lg bg-surface border border-borderSubtle text-textPrimary text-xs font-bold hover:bg-elevated">${uiIcon('plus', 14)}</button>
             </div>
           </div>
         `;
       }).join('');
 
       const promoDiscount = activePromo ? cents(promoEligible * activePromo.discountPercent / 100) : 0;
-      if (activePromo && !promoEligible) document.getElementById('promo-msg').textContent = 'Скидка появится, когда в корзине будет подходящая пицца.';
+      if (activePromo && !promoEligible) document.getElementById('promo-msg').textContent = 'Добавьте пиццу, на которую действует промокод.';
       const postPromoGross = Math.max(0, +(grossTotal - promoDiscount).toFixed(2));
 
       // Bonus redemption (up to 30% of post-promo gross)
@@ -1455,7 +1453,7 @@
         bonusBox.innerHTML = `
           <div class="flex items-center justify-between">
             <span class="font-bold text-textPrimary flex items-center gap-1">
-              <span class="text-bonus">★</span> Списание бонусов (Баланс: €${currentUser.bonusBalance.toFixed(2)})
+              ${uiIcon("star-solid", 15, "text-bonus")} Оплатить бонусами (доступно €${currentUser.bonusBalance.toFixed(2)})
             </span>
             <button type="button" onclick="spendMaxBonus(${maxSpendAllowed})" class="text-[11px] text-brand-700 hover:underline font-semibold">
               Макс: €${maxSpendAllowed.toFixed(2)}
@@ -1473,9 +1471,9 @@
       } else {
         bonusBox.innerHTML = `
           <div class="flex items-center justify-between text-textSecondary">
-            <span>Хотите оплатить бонусами?</span>
+            <span>Бонусы доступны после входа.</span>
             <button type="button" onclick="openAuthModal('login')" class="text-brand-700 font-semibold hover:underline">
-              Войти в профиль &rarr;
+              Войти
             </button>
           </div>
         `;
@@ -1489,7 +1487,7 @@
 
       document.getElementById('summary-gross').textContent = `€${grossTotal.toFixed(2)}`;
       document.getElementById('summary-vat').textContent = `€${vat.toFixed(2)}`;
-      document.getElementById('summary-delivery').textContent = deliveryFee === 0 ? 'Бесплатно (€0.00)' : `€${deliveryFee.toFixed(2)}`;
+      document.getElementById('summary-delivery').textContent = deliveryFee === 0 ? 'Бесплатно' : `€${deliveryFee.toFixed(2)}`;
       document.getElementById('summary-total').textContent = `€${total.toFixed(2)}`;
       document.getElementById('btn-submit-total').textContent = `€${total.toFixed(2)}`;
       document.getElementById('header-cart-total').textContent = `€${total.toFixed(2)}`;
@@ -1499,7 +1497,7 @@
       const promoRow = document.getElementById('summary-promo-row');
       if (promoDiscount > 0) {
         promoRow.classList.remove('hidden');
-        document.getElementById('summary-promo-label').textContent = `Промокод ${activePromo.code}`;
+        document.getElementById('summary-promo-label').textContent = `Промокод ${activePromo.promoCode}`;
         document.getElementById('summary-promo-val').textContent = `-€${promoDiscount.toFixed(2)}`;
       } else {
         promoRow.classList.add('hidden');
@@ -1529,7 +1527,7 @@
       const card = document.getElementById('tracked-order-card');
       const order = trackedOrder?.orderNumber === trackedOrderNumber ? trackedOrder : null;
       if (!order) {
-        card.textContent = message || 'Введите номер заказа, чтобы увидеть текущий статус.';
+        card.textContent = message || 'Введите номер заказа.';
         return;
       }
 
@@ -1537,7 +1535,7 @@
       const steps = [
         { key: 'New', title: 'Принят' },
         { key: 'Preparing', title: 'Подготовка' },
-        { key: 'Baking', title: 'В печи 430°C' },
+        { key: 'Baking', title: 'В печи' },
         { key: 'OutForDelivery', title: order.deliveryMethod === 'Pickup' ? 'К выдаче' : 'У курьера' },
         { key: 'Delivered', title: 'Выполнен' }
       ];
@@ -1578,14 +1576,14 @@
         <div id="order-rating-box" class="p-5 rounded-2xl bg-elevated border border-borderSubtle space-y-3 shadow-xs">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-borderSubtle pb-2.5">
             <div>
-              <h4 class="text-xs font-bold text-textPrimary uppercase tracking-wider font-mono">Оцените пиццу и доставку</h4>
-              <p class="text-[11px] text-textSecondary">Ваш отзыв помогает пиццайоло и курьерам совершенствовать сервис</p>
+              <h4 class="text-xs font-bold text-textPrimary uppercase tracking-wider font-mono">Как прошёл заказ?</h4>
+              <p class="text-[11px] text-textSecondary">Учебная форма. Оценка видна в этой вкладке.</p>
             </div>
             <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-surface border border-borderSubtle text-textSecondary">Демо-отзыв</span>
           </div>
           <div id="track-star-rating-slot" class="flex justify-center py-1"></div>
           <div id="rating-feedback-form" class="space-y-2 pt-1">
-            <input id="rating-comment" type="text" placeholder="Что вам особенно понравилось? (хруст бортика, соус San Marzano, пунктуальность курьера)"
+            <input id="rating-comment" type="text" placeholder="Что понравилось или что стоит изменить?"
               class="w-full px-3.5 py-2 text-xs bg-canvas border border-borderSubtle rounded-xl text-textPrimary focus:ring-1 focus:ring-brand-700" />
             <button type="button" onclick="submitRatingFeedback()"
               class="px-4 py-2 bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs rounded-xl transition shadow-sm active:scale-97">
@@ -1632,7 +1630,7 @@
               </div>
             </div>
             <div>
-              <h4 class="text-xs font-bold text-textPrimary mb-2 uppercase tracking-wider font-mono">Журнал событий (Audit Log)</h4>
+              <h4 class="text-xs font-bold text-textPrimary mb-2 uppercase tracking-wider font-mono">История заказа</h4>
               <div class="space-y-2">${historyHtml}</div>
             </div>
           </div>
@@ -1662,7 +1660,7 @@
         box.innerHTML = `<div class="p-5 text-center text-xs font-semibold text-bonus bg-surface rounded-xl border border-borderSubtle space-y-2 shadow-xs">
           <div class="flex justify-center">${renderStarRatingSvgDisplay(rating)}</div>
           <p class="text-textPrimary text-sm font-serif font-bold">Спасибо за оценку ${rating} из 5!</p>
-          <p class="text-textSecondary text-[11px] font-normal">Ваш отзыв сохранён и передан шеф-пиццайоло и управляющему доставкой.</p>
+          <p class="text-textSecondary text-[11px] font-normal">Оценка показана в этой вкладке.</p>
         </div>`;
       }
       showToast(`Спасибо за оценку ${rating}/5!`);
@@ -1674,7 +1672,7 @@
     function printReceipt() {
       const order = trackedOrder?.orderNumber === trackedOrderNumber ? trackedOrder : null;
       if (!order) {
-        showToast('Заказ для печати не найден', 'error');
+        showToast('Сначала найдите заказ по номеру.', 'error');
         return;
       }
 
@@ -1723,7 +1721,7 @@
 
           <div style="border-top: 1px solid #000; padding-top: 8px; margin-bottom: 16px;">
             <div style="display: flex; justify-content: space-between;">
-              <span>Сумма без налога (Netto):</span>
+              <span>Без НДС:</span>
               <span>€${order.netSubtotalEur.toFixed(2)}</span>
             </div>
             <div style="display: flex; justify-content: space-between;">
@@ -1741,14 +1739,14 @@
               </div>
             ` : ''}
             <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: 900; border-top: 2px solid #000; margin-top: 6px; padding-top: 6px;">
-              <span>ИТОГО К ОПЛАТЕ:</span>
+              <span>К ОПЛАТЕ:</span>
               <span>€${order.totalEur.toFixed(2)}</span>
             </div>
           </div>
 
           <div style="text-align: center; border-top: 2px dashed #000; padding-top: 12px; font-size: 11px;">
             <p>Способ оплаты: ${esc(order.paymentMethod)}</p>
-            <p>Спасибо, что выбираете ремесленную неаполитанскую пиццу CROSTA!</p>
+            <p>Спасибо за заказ.</p>
           </div>
         </div>
       `;
@@ -1804,7 +1802,7 @@
       const bTbody = document.getElementById('profile-bonus-tbody');
       const bList = userProfileDetails?.bonusHistory || [];
       if (bList.length === 0) {
-        bTbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-textSecondary">История бонусных операций пока пуста</td></tr>`;
+        bTbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-textSecondary">Бонусных операций пока нет.</td></tr>`;
       } else {
         bTbody.innerHTML = bList.map(b => {
           const isPos = b.deltaAmount > 0;
@@ -1850,7 +1848,7 @@
                 </button>
                 <button type="button" onclick='repeatProfileOrder(${o.id})'
                   class="px-3 py-1.5 text-xs bg-brand-700 hover:bg-brand-800 text-white font-semibold rounded-lg transition shadow-sm active:scale-97">
-                  Повторить заказ ⟲
+                  ${uiIcon("refresh", 15)} Повторить заказ
                 </button>
               </div>
             </div>
@@ -1877,7 +1875,7 @@
 
       const tbody = document.getElementById('staff-orders-tbody');
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-xs text-textSecondary">Заказов с выбранным статусом нет</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-xs text-textSecondary">Заказов с этим статусом нет.</td></tr>`;
         return;
       }
 
@@ -2031,7 +2029,7 @@
         body: JSON.stringify(newAvail)
       });
       if (res.ok) {
-        showToast('Статус доступности позиции обновлён');
+        showToast('Меню обновлено.');
         await loadAllData();
         renderStopList();
       }
@@ -2110,7 +2108,7 @@
 
     function updatePasswordStrength(val) {
       let score = 0;
-      if (val.length >= 6) score++;
+      if (val.length >= 8) score++;
       if (/[A-Z]/.test(val)) score++;
       if (/[0-9]/.test(val)) score++;
       if (/[^A-Za-z0-9]/.test(val)) score++;
@@ -2130,7 +2128,9 @@
     function togglePasswordVisibility(id) {
       const input = document.getElementById(id);
       if (!input) return;
-      input.type = input.type === 'password' ? 'text' : 'password';
+      const visible = input.type === 'password';
+      input.type = visible ? 'text' : 'password';
+      input.parentElement.querySelector('button').setAttribute('aria-label', visible ? 'Скрыть пароль' : 'Показать пароль');
     }
 
     async function handleLoginSubmit(e) {
@@ -2173,7 +2173,7 @@
           switchView('profile');
         }
       } catch (err) {
-        showToast('Сетевая ошибка при входе', 'error');
+        showToast('Не удалось войти. Попробуйте ещё раз.', 'error');
       }
     }
 
@@ -2205,10 +2205,10 @@
         await refreshUserProfile();
         updateHeaderAuth();
         renderCart();
-        showToast(`Регистрация успешна! Вам начислено €${currentUser.bonusBalance.toFixed(2)} приветственных бонусов.`);
+        showToast(`Аккаунт готов. Начислили €${currentUser.bonusBalance.toFixed(2)} приветственных бонусов.`);
         switchView('profile');
       } catch (err) {
-        showToast('Ошибка регистрации на сервере', 'error');
+        showToast('Не удалось создать аккаунт. Попробуйте ещё раз.', 'error');
       }
     }
 
@@ -2255,15 +2255,15 @@
 
           area.innerHTML = `
             <div class="flex items-center gap-1.5 sm:gap-2">
-              <button type="button" onclick="${clickAction}" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-elevated border border-borderSubtle hover:border-textSecondary transition text-xs shadow-xs active:scale-97">
+              <button type="button" onclick="${clickAction}" aria-label="${customer ? 'Личный кабинет' : 'Панель персонала'}" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-elevated border border-borderSubtle hover:border-textSecondary transition text-xs shadow-xs active:scale-97">
                 <span class="w-6 h-6 rounded-full bg-brand-700 text-white flex items-center justify-center font-bold text-xs shrink-0">
                   ${esc(currentUser.fullName.charAt(0))}
                 </span>
                 <span class="font-semibold text-textPrimary hidden sm:inline">${esc(currentUser.fullName.split(' ')[0])}</span>
-                <span class="font-mono text-bonus font-bold">${subText}</span>
+                <span class="account-balance font-mono text-bonus font-bold">${subText}</span>
               </button>
-              <button type="button" onclick="logout()" title="Выйти из аккаунта" class="p-1 text-textSecondary hover:text-brand-700 rounded transition text-xs">
-                ✕
+              <button type="button" onclick="logout()" aria-label="Выйти" title="Выйти" class="p-1 text-textSecondary hover:text-brand-700 rounded transition text-xs">
+                ${uiIcon("logout", 18)}
               </button>
             </div>
           `;
@@ -2304,9 +2304,9 @@
         toggleProfileEditModal(false);
         await refreshUserProfile();
         renderProfileView();
-        showToast('Контактные данные успешно обновлены!');
+        showToast('Контакты сохранены.');
       } catch (err) {
-        showToast('Ошибка при сохранении профиля', 'error');
+        showToast('Не удалось сохранить контакты.', 'error');
       }
     }
 

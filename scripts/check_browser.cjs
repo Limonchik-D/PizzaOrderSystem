@@ -29,7 +29,7 @@ async function signIn(page, login) {
   await page.locator('.header-user-area-slot button').filter({ hasText: 'Войти', visible: true }).first().click();
   await page.locator('#login-email').fill(login);
   await page.locator('#login-pwd').fill(login.startsWith('admin') ? 'Admin123!' : 'Kitchen123!');
-  await page.locator('#login-form').getByRole('button', { name: 'Войти в аккаунт' }).click();
+  await page.locator('#login-form').getByRole('button', { name: 'Войти', exact: true }).click();
   await page.locator('#view-staff').waitFor();
 }
 
@@ -43,9 +43,41 @@ async function main() {
   const browser = await chromium.launch({ channel: process.env.CROSTA_BROWSER || 'msedge', headless: true });
   const errors = [];
   try {
+    const recovering = await browser.newPage();
+    await recovering.route('**/api/menu', route => route.fulfill({
+      status: 503, json: { error: 'База данных временно недоступна.' }
+    }), { times: 1 });
+    await recovering.goto(origin + '/#/pizza/PZ-001', { waitUntil: 'networkidle' });
+    const retry = recovering.getByRole('button', { name: 'Повторить', exact: true });
+    await retry.waitFor();
+    assert.equal(await recovering.locator('#store-load-message').innerText(), 'Не удалось загрузить меню.');
+    await retry.press('Enter');
+    await recovering.locator('#detail-toppings-disclosure summary').waitFor();
+    await recovering.locator('#store-load-status').waitFor({ state: 'hidden' });
+    assert.equal(await recovering.evaluate(() => document.activeElement.id), 'detail-name');
+    await recovering.close();
+
     const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
     const page = await open(desktop, errors);
     assert.equal(await page.locator('#menu-grid article').count() >= 9, true);
+    const themeToggle = page.getByRole('button', { name: 'Переключить тему' });
+    const readTheme = () => page.evaluate(() => ({
+      name: document.documentElement.dataset.theme,
+      background: getComputedStyle(document.body).backgroundColor
+    }));
+    assert.deepEqual(await readTheme(), { name: 'light', background: 'rgb(244, 244, 238)' });
+    await themeToggle.click();
+    await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(23, 24, 21)');
+    assert.equal(await themeToggle.getAttribute('aria-pressed'), 'true');
+    await page.reload({ waitUntil: 'networkidle' });
+    assert.deepEqual(await readTheme(), { name: 'dark', background: 'rgb(23, 24, 21)' });
+    await page.waitForFunction(() => {
+      return [...document.querySelectorAll('.theme-icon-slot use')].some(icon =>
+        icon.getAttribute('href').endsWith('#sun') && icon.getBBox().width > 0);
+    });
+    await shot(page, 'catalog-dark.png');
+    await themeToggle.click();
+    await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(244, 244, 238)');
     await page.locator('#menu-grid').scrollIntoViewIfNeeded();
     await page.mouse.wheel(0, -500);
     await page.waitForFunction(() => [...document.querySelectorAll('#menu-grid img')].slice(0, 3).every(a => a.complete && a.naturalWidth > 0));
@@ -64,10 +96,10 @@ async function main() {
     assert.equal(await page.locator('#menu-grid article').count(), 1);
     await page.getByRole('button', { name: /О рецепте/ }).click();
     await page.locator('#view-product-detail').waitFor();
-    const additionsToggle = page.getByRole('button', { name: /Добавить ингредиенты/ });
-    const removalsToggle = page.getByRole('button', { name: /Убрать из рецепта/ });
-    assert.equal(await additionsToggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(await removalsToggle.getAttribute('aria-expanded'), 'false');
+    const additionsToggle = page.locator('#detail-toppings-disclosure summary');
+    const removalsToggle = page.locator('#detail-removal-disclosure summary');
+    assert.equal(await page.locator('#detail-toppings-disclosure').getAttribute('open'), null);
+    assert.equal(await page.locator('#detail-removal-disclosure').getAttribute('open'), null);
     await additionsToggle.press('Enter');
     await page.locator('#detail-toppings-options input').first().check();
     const extra = await page.locator('#detail-toppings-options input:checked').getAttribute('data-ingredient');
@@ -90,8 +122,29 @@ async function main() {
     await page.locator('[data-detail-size]').last().click();
     assert.equal(await page.locator('#detail-toppings-options input:checked').count(), 1);
     assert.equal(await page.locator('#detail-removal-options input:checked').count(), 1);
+    await page.waitForFunction(() => {
+      const icons = [...document.querySelectorAll('#view-product-detail svg.ui-icon')]
+        .filter(icon => icon.getClientRects().length);
+      return icons.length > 10 && icons.every(icon =>
+        icon.querySelector('use').getAttribute('href').startsWith('/icons/neat-icons-free/') && icon.getBBox().width > 0);
+    });
+    await page.getByRole('button', { name: 'Оставить отзыв' }).click();
+    const rating = page.locator('#detail-star-rating-slot');
+    const threeStars = rating.getByRole('button', { name: '3 из 5 звёзд' });
+    await threeStars.click();
+    assert.equal(await threeStars.getAttribute('aria-pressed'), 'true');
+    await page.waitForFunction(() => {
+      const stars = [...document.querySelectorAll('#detail-star-rating-slot .rating-solid')];
+      return stars.length === 5 && stars[2].style.opacity !== '' &&
+        Number(stars[2].style.opacity) === 1 && Number(stars[3].style.opacity) === 0;
+    });
     await shot(page, 'customization.png');
     await page.locator('#view-product-detail').getByRole('button', { name: /В корзину/ }).click();
+    const cartStep = step => page.locator(`#cart-items [data-cart-step="${step}"]`);
+    await cartStep(1).press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.cartStep), '1');
+    await cartStep(-1).press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.cartStep), '-1');
     await page.locator('#delivery-method').selectOption('Pickup');
     assert.equal(await page.locator('#cust-address').isVisible(), false);
     await page.locator('#cust-payment').selectOption('WalletOnline');
@@ -152,27 +205,45 @@ async function main() {
     });
     const mobile = await open(phone, errors);
     await mobile.evaluate(() => scrollTo(0, 0));
-    assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const fitsViewport = (page, width) => page.evaluate(max => document.documentElement.scrollWidth <= max, width);
+    assert.equal(await fitsViewport(mobile, 390), true);
     await shot(mobile, 'catalog-mobile.png');
     await mobile.getByRole('button', { name: 'Фильтры меню' }).click();
     assert.equal(await mobile.locator('#filter-size').isVisible(), true);
     assert.equal(await mobile.locator('#catalog-filter-panel').evaluate(node => node.getAnimations().length), 0);
-    assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.equal(await fitsViewport(mobile, 390), true);
     await mobile.evaluate(() => { location.hash = '#/pizza/PZ-002'; });
-    await mobile.getByRole('button', { name: /Добавить ингредиенты/ }).click();
+    await mobile.locator('#detail-toppings-disclosure summary').click();
     const mobileAdditions = mobile.locator('#detail-toppings-panel');
     assert.equal(await mobileAdditions.isVisible(), true);
     assert.equal(await mobileAdditions.evaluate(node => node.getAnimations().length), 0);
-    await mobile.getByRole('button', { name: /Убрать из рецепта/ }).click();
+    await mobile.locator('#detail-removal-disclosure summary').click();
     assert.equal(await mobile.locator('#detail-removal-panel').isVisible(), true);
-    assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.equal(await fitsViewport(mobile, 390), true);
     await shot(mobile, 'customization-mobile.png');
+    await mobile.getByRole('button', { name: 'Оставить отзыв' }).click();
+    await mobile.locator('#detail-star-rating-slot').getByRole('button', { name: '2 из 5 звёзд' }).press('Enter');
+    assert.deepEqual(await mobile.locator('#detail-star-rating-slot .rating-solid').evaluateAll(stars =>
+      stars.map(star => Number(star.style.opacity))), [1, 1, 0, 0, 0]);
     await mobile.locator('#tab-track').click();
     await mobile.locator('#track-search-input').fill(order.orderNumber);
     await mobile.getByRole('button', { name: 'Найти заказ' }).click();
     await mobile.locator('#tracked-order-card').getByText(order.orderNumber, { exact: true }).waitFor();
-    assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.equal(await fitsViewport(mobile, 390), true);
     await shot(mobile, 'tracking-mobile.png');
+    const narrowContext = await browser.newContext({
+      viewport: { width: 320, height: 800 }, isMobile: true, hasTouch: true
+    });
+    const narrow = await open(narrowContext, errors);
+    assert.equal(await fitsViewport(narrow, 320), true);
+    const loginBox = await narrow.getByRole('button', { name: 'Войти', exact: true }).boundingBox();
+    assert.ok(loginBox.x + loginBox.width <= 320);
+    await narrow.evaluate(() => { location.hash = '#/pizza/PZ-001'; });
+    const buy = narrow.locator('#btn-detail-add');
+    await buy.waitFor();
+    assert.equal(await fitsViewport(narrow, 320), true);
+    const buyBox = await buy.boundingBox();
+    assert.ok(buyBox.x + buyBox.width <= 320);
     assert.deepEqual(errors, []);
     console.log('PASS: desktop and 390px mobile, keyboard, catalogue, ingredient disclosures, checkout, tracking, kitchen, reports, local assets');
   } finally {

@@ -21,6 +21,17 @@ async function callApi(path, method = 'GET', data, { allowUnauthorized = false }
 }
 
 async function loadAllData() {
+  const status = element('store-load-status');
+  const message = element('store-load-message');
+  const retry = element('store-load-retry');
+  if (retry.getAttribute('aria-disabled') === 'true') return;
+  const retrying = document.activeElement === retry;
+  if (!menu.length || !status.hidden) {
+    status.hidden = false;
+    message.textContent = 'Загружаем меню…';
+    retry.hidden = !retrying;
+    retry.setAttribute('aria-disabled', 'true');
+  }
   try {
     const [catalog, knownSizes, offers, toppings, user] = await Promise.all([
       callApi('/api/menu'), callApi('/api/sizes'), callApi('/api/promotions'), callApi('/api/ingredients'),
@@ -50,8 +61,18 @@ async function loadAllData() {
     renderCart();
     renderProfileView();
     handleRouting();
-  } catch (error) {
-    showToast(error.message || 'Не удалось загрузить меню.', 'error');
+    if (retrying && document.activeElement === retry) {
+      const destination = element('view-product-detail').classList.contains('hidden')
+        ? element('catalog') : element('detail-name');
+      destination.focus({ preventScroll: true });
+    }
+    status.hidden = true;
+  } catch {
+    status.hidden = false;
+    message.textContent = menu.length ? 'Не удалось обновить меню.' : 'Не удалось загрузить меню.';
+    retry.hidden = false;
+  } finally {
+    retry.removeAttribute('aria-disabled');
   }
 }
 
@@ -157,7 +178,7 @@ function populateCustomization(pizza) {
       }
       container.append(label);
     }
-    if (!options.length) container.textContent = 'Нет доступных вариантов.';
+    if (!options.length) container.textContent = 'Список пуст.';
   }
   draw('detail-toppings-options', extras, selectedDetailToppings, selectedDetailRemovals, false);
   draw('detail-removal-options', customary, selectedDetailRemovals, selectedDetailToppings, true);
@@ -233,7 +254,7 @@ async function submitOrder(event) {
   if (button.disabled) return;
   if (!cart.length) { showToast('Добавьте пиццу в корзину.', 'error'); return; }
   button.disabled = true;
-  element('btn-submit-text').textContent = 'Подтверждаем заказ…';
+  element('btn-submit-text').textContent = 'Оформляем…';
 
   try {
     const draft = {
@@ -260,7 +281,7 @@ async function submitOrder(event) {
     closeCartDrawer();
     switchView('track');
     if (isCustomer()) await refreshUserProfile();
-    showToast('Заказ принят. Ориентир готовности — ' + order.etaMinutes + ' мин.');
+    showToast('Заказ принят. Примерно ' + order.etaMinutes + ' мин.');
   } catch (error) {
     showToast(error.message, 'error');
   } finally {
@@ -290,7 +311,7 @@ async function findTrackedOrder(value, fromLink) {
     trackedOrder = null;
     trackedOrderNumber = '';
     sessionStorage.removeItem('crosta_tracking');
-    renderTracking('Введите полный номер заказа с ORD-.');
+    renderTracking('Введите номер из письма. Он начинается с ORD-.');
     return;
   }
   trackedOrderNumber = number;
@@ -375,7 +396,7 @@ async function submitReset(event) {
     await (resetToken ? callApi('/api/auth/reset', 'POST', { token: resetToken, password: value })
       : callApi('/api/auth/forgot', 'POST', { email: value }));
     if (resetToken) { closeReset(); showToast('Пароль обновлён. Войдите с новым паролем.'); }
-    else element('reset-feedback').textContent = 'Если аккаунт существует, письмо со ссылкой скоро придёт.';
+    else element('reset-feedback').textContent = 'Если этот email есть в системе, придёт письмо со ссылкой.';
   } catch (error) {
     element('reset-feedback').textContent = error.message;
     button.disabled = false;
@@ -545,11 +566,11 @@ async function showAdminRegistry(kind, editId) {
       send.type = 'button';
       send.textContent = 'Уведомить подписчиков';
       send.onclick = async () => {
-        if (!window.confirm('Поставить письмо об акции в очередь для клиентов с согласием на рассылку?')) return;
+        if (!window.confirm('Отправить письмо об акции подписчикам?')) return;
         send.disabled = true;
         try {
           const result = await callApi('/api/admin/promotions/' + selected.id + '/notify', 'POST');
-          error.textContent = 'Писем добавлено в очередь: ' + result.queued;
+          error.textContent = 'Писем в очереди: ' + result.queued;
         } catch (failure) { error.textContent = failure.message; }
         finally { send.disabled = false; }
       };
