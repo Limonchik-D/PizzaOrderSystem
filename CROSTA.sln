@@ -7,6 +7,16 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PizzaOrderSystem", "PizzaOr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PizzaOrderSystem.Tests", "Tests\PizzaOrderSystem.Tests.csproj", "{09A24C07-1259-468D-8DDF-631DD13F02D1}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "PracticeTasks", "PracticeTasks", "{BB642FFB-65CC-4ED1-9B96-81634CFA2228}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StringDigitTasksWinForms", "PracticeTasks\StringDigitTasksWinForms\StringDigitTasksWinForms.csproj", "{55E8E298-A1DA-4A6F-96AE-3B7FCD6FFD09}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Point2DWinForms", "PracticeTasks\Point2DWinForms\Point2DWinForms.csproj", "{799BDBC6-D3BE-4E0A-B8E2-480CB92CE347}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PizzaManagerTools", "PracticeTasks\PizzaManagerTools\PizzaManagerTools.csproj", "{E050D127-7C89-4659-9933-A0836BAFD866}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PracticeTasks.Tests", "PracticeTasks\PracticeTasks.Tests\PracticeTasks.Tests.csproj", "{F11EA70B-4968-4BFB-AD05-C93EEC226B51}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +34,27 @@ Global
 		{09A24C07-1259-468D-8DDF-631DD13F02D1}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{09A24C07-1259-468D-8DDF-631DD13F02D1}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{09A24C07-1259-468D-8DDF-631DD13F02D1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{55E8E298-A1DA-4A6F-96AE-3B7FCD6FFD09}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{55E8E298-A1DA-4A6F-96AE-3B7FCD6FFD09}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{55E8E298-A1DA-4A6F-96AE-3B7FCD6FFD09}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{55E8E298-A1DA-4A6F-96AE-3B7FCD6FFD09}.Release|Any CPU.Build.0 = Release|Any CPU
+		{799BDBC6-D3BE-4E0A-B8E2-480CB92CE347}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{799BDBC6-D3BE-4E0A-B8E2-480CB92CE347}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{799BDBC6-D3BE-4E0A-B8E2-480CB92CE347}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{799BDBC6-D3BE-4E0A-B8E2-480CB92CE347}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E050D127-7C89-4659-9933-A0836BAFD866}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E050D127-7C89-4659-9933-A0836BAFD866}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E050D127-7C89-4659-9933-A0836BAFD866}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E050D127-7C89-4659-9933-A0836BAFD866}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F11EA70B-4968-4BFB-AD05-C93EEC226B51}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F11EA70B-4968-4BFB-AD05-C93EEC226B51}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F11EA70B-4968-4BFB-AD05-C93EEC226B51}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F11EA70B-4968-4BFB-AD05-C93EEC226B51}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{55E8E298-A1DA-4A6F-96AE-3B7FCD6FFD09} = {BB642FFB-65CC-4ED1-9B96-81634CFA2228}
+		{799BDBC6-D3BE-4E0A-B8E2-480CB92CE347} = {BB642FFB-65CC-4ED1-9B96-81634CFA2228}
+		{E050D127-7C89-4659-9933-A0836BAFD866} = {BB642FFB-65CC-4ED1-9B96-81634CFA2228}
+		{F11EA70B-4968-4BFB-AD05-C93EEC226B51} = {BB642FFB-65CC-4ED1-9B96-81634CFA2228}
 	EndGlobalSection
 EndGlobal

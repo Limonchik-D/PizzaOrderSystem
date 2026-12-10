@@ -4,7 +4,7 @@
 ![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-Minimal%20API-512BD4?style=flat-square)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
-![xUnit](https://img.shields.io/badge/Tests-33%20xUnit%20%2B%20E2E-2ea44f?style=flat-square)
+![xUnit](https://img.shields.io/badge/Tests-49%20xUnit%20%2B%20E2E-2ea44f?style=flat-square)
 
 Веб-приложение для оформления, отслеживания и обработки заказов пиццы на **ASP.NET Core 8** и **PostgreSQL 16**.  
 Индивидуальный проект **Махвиладзе Давида Васильевича**, группа **415** (учебная практика **УП.02**, модуль **ПМ.02**).
@@ -89,6 +89,11 @@ PizzaOrderSystem/
 │   └── ReportWorkbook.cs         # Формирование отчёта в формате XLSX
 ├── Tests/
 │   └── OrderPricingTests.cs      # Модульные тесты xUnit (33 теста)
+├── PracticeTasks/                # Индивидуальные задания практики по датам (КТП)
+│   ├── StringDigitTasksWinForms/ # 16.11: WinForms (нечётные цифры числа X и слова с точкой)
+│   ├── Point2DWinForms/          # 17.11: WinForms (структура Point2D, поиск макс. удалённой точки)
+│   ├── PizzaManagerTools/        # 02.12: консольный модуль управления меню пиццерии (PizzaItem)
+│   └── PracticeTasks.Tests/      # Модульные тесты xUnit для заданий практики (16 тестов)
 ├── docs/
 │   ├── Practice.md               # Требования, Use Case, ER и UML модели
 │   ├── Verification.md           # Методика проверок, замеры производительности и отладка
@@ -156,8 +161,13 @@ dotnet run --project PizzaOrderSystem.csproj
 ## Тестирование и сборка стилей
 
 ```powershell
-# Модульные тесты ценообразования, валидации и переходов статусов
-dotnet test Tests/PizzaOrderSystem.Tests.csproj
+# Модульные тесты ценообразования, валидации и заданий практики (49 тестов)
+dotnet test CROSTA.sln
+
+# Запуск учебных модулей практики (16.11, 17.11, 02.12)
+dotnet run --project PracticeTasks/StringDigitTasksWinForms/StringDigitTasksWinForms.csproj
+dotnet run --project PracticeTasks/Point2DWinForms/Point2DWinForms.csproj
+dotnet run --project PracticeTasks/PizzaManagerTools/PizzaManagerTools.csproj
 
 # Сквозная проверка API, БД и почты (при запущенном приложении)
 python scripts/check_api.py

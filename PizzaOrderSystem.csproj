@@ -15,9 +15,9 @@
     <None Update="Database\schema_and_seed.sql">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <Compile Remove="Tests/**/*.cs" />
-    <Content Remove="Tests/**;artifacts/**;node_modules/**" />
-    <None Remove="Tests/**;artifacts/**;node_modules/**" />
+    <Compile Remove="Tests/**/*.cs;PracticeTasks/**/*.cs" />
+    <Content Remove="Tests/**;PracticeTasks/**;artifacts/**;node_modules/**" />
+    <None Remove="Tests/**;PracticeTasks/**;artifacts/**;node_modules/**" />
   </ItemGroup>
 
 </Project>
